@@ -1,5 +1,9 @@
 # Changelog
 
+### v0.1.1
+- Добавлены тесты машины моделей `tests/test_model_machine.py` (маркер `model`, MT-4): `test_f5tts_speaks_plausible_length_cuda` - F5-TTS на видеокарте читает фразу прогрева от 40 до 150 мс на символ с пиком от -1,5 до -0,5 dBFS и тишиной в начале не больше 50 мс, `test_f5tts_same_text_same_audio_cuda` - при 16 шагах и зерне 0 одна фраза даёт побайтно одинаковый PCM. Без видеокарты тесты падают за секунды с `CUDA is not available`, а не пропускаются.
+- В README - среда тестов машины моделей (`uv sync --frozen --extra gpu --extra f5tts`) и каталог голосов `model/f5tts/voices/`.
+
 ### v0.1.0
 - Добавлены копии эталонных контрактов из репозитория Шлюза в `tests/contract/`.
 - Добавлена выдержка из общей спецификации в `docs/spec.md`.
