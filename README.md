@@ -259,6 +259,29 @@ uv run pytest tests/test_model_smoke.py -q -m model
 
 Тесты с маркером `model` скачивают веса и в быстрый прогон не входят. `tests/test_model_smoke.py` синтезирует текст голосом Piper `ru_RU-denis-medium` тем же путём, что и API, и проверяет длительность от 40 до 150 мс на символ, громкость, пик и тишину в начале, ускорение от `speed` и чтение ударения `+`; `piper-tts` для него стоит в группе `dev`, поэтому extras не нужны (в образы группа `dev` не ставится). Если установлен extra `silero`, те же проверки проходит и Silero. CI (GitHub Actions) прогоняет быстрые тесты на каждый пуш и PR, а на пуш в `dev`, `main` и тег `v*` публикует образы в `ghcr.io/nikarpoff/tts-service` с тегами `latest` (ветка `main`), `sha-<7>` и `v<semver>` и суффиксом варианта: `latest-cpu`, `v0.1.0-cuda`. На `dev` собирается только `-cpu`.
 
+### Тесты на машине моделей
+
+`tests/test_model_machine.py` (маркер `model`) проверяет F5-TTS на видеокарте (MT-4) и запускается на машине моделей:
+
+| Тест | Что проверяет |
+| --- | --- |
+| `test_f5tts_speaks_plausible_length_cuda` | самая длинная фраза `configs/prewarm_phrases.txt` тем же путём, что и API: от 40 до 150 мс на символ, громкость, пик от -1,5 до -0,5 dBFS, тишина в начале не больше 50 мс (как `tests/test_model_smoke.py`) |
+| `test_f5tts_same_text_same_audio_cuda` | при 16 шагах решателя (`NFE_STEPS`) и зерне `SEED` 0 два синтеза одной фразы дают побайтно одинаковый PCM |
+
+Среда - профиль `gpu` с F5-TTS; веса берутся из `ARTIFACTS_PATH` (без сети - заранее, `scripts.fetch_weights`), а эталонные голоса - из `model/f5tts/voices/` (`voices.yaml` и записи, раздел «Голос F5-TTS»; в git не попадают):
+
+```bash
+uv sync --frozen --extra gpu --extra f5tts
+ARTIFACTS_PATH=./model uv run --no-sync python -m scripts.fetch_weights --backend f5tts
+ARTIFACTS_PATH=./model uv run --no-sync pytest "tests/test_model_machine.py::test_f5tts_speaks_plausible_length_cuda" "tests/test_model_machine.py::test_f5tts_same_text_same_audio_cuda" -q -m model
+```
+
+Тест с `cuda` в имени первой строкой проверяет видеокарту (`torch.cuda.is_available()`) и без неё падает за секунды с `CUDA is not available: ...`, не скачивая весов; пропуском (`skipped`) он не бывает. Библиотеки бэкендов импортируются внутри тестов, поэтому модуль собирается и в быстрой среде:
+
+```bash
+CUDA_VISIBLE_DEVICES= uv run --no-sync pytest tests/test_model_machine.py -q -m model -k cuda   # exit 1, оба теста FAILED
+```
+
 ### Фразы для приложения
 
 Системные фразы приложения (MOB-11) - WAV из файла фраз вида `id: текст`. Скрипт пишет `phrase_<id>.wav` (моно, 16 бит) в каталог назначения тем же путём, что и API, и ничего не коммитит: файлы забирает репозиторий приложения.
